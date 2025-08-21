@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LocationScreen extends StatefulWidget {
   const LocationScreen({super.key});
@@ -11,15 +12,15 @@ class LocationScreen extends StatefulWidget {
 }
 
 class _LocationScreen extends State<LocationScreen> {
-  String _location = "your location is";
+  //String _location = "your location is";
   Timer? _time;
-  List<String> _locationHistory=[];
-
+  List<String> _locationHistory = [];
 
   @override
   void initState() {
-    super.initState();
+    _loadLocationHistory();
     _getLocation();
+
     //update afer 1 min
 
     _time = Timer.periodic(Duration(minutes: 1), (timer) {
@@ -34,7 +35,7 @@ class _LocationScreen extends State<LocationScreen> {
     locationServiceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!locationServiceEnabled) {
       setState(() {
-        _locationHistory.add("Location service desabled") ;
+        _locationHistory.add("Location service desabled");
         return;
       });
     }
@@ -42,19 +43,17 @@ class _LocationScreen extends State<LocationScreen> {
 
     if (locationPermission == LocationPermission.denied) {
       //if denied it will again request for persmission from user
-      locationPermission=await Geolocator.requestPermission();
-      if (locationPermission==LocationPermission.denied) {
-
+      locationPermission = await Geolocator.requestPermission();
+      if (locationPermission == LocationPermission.denied) {
         setState(() {
-        _locationHistory.add("Location service are disabled");
-        
-        print("Service Enabled: $locationServiceEnabled");
-        print("Permission: $locationPermission");
+          _locationHistory.add("Location service are disabled");
 
-        return;
-      });
+          print("Service Enabled: $locationServiceEnabled");
+          print("Permission: $locationPermission");
+
+          return;
+        });
       }
-      
     }
 
     if (locationPermission == LocationPermission.deniedForever) {
@@ -69,9 +68,24 @@ class _LocationScreen extends State<LocationScreen> {
       locationSettings: LocationSettings(accuracy: LocationAccuracy.high),
     );
     setState(() {
-      _locationHistory.add("Lat: ${userPosition.latitude}, Lng:${userPosition.longitude}")
-          ;
+      _locationHistory.add(
+        "Lat: ${userPosition.latitude}, Lng:${userPosition.longitude}",
+      );
+      _saveLocationHistory();
     });
+  }
+
+  Future<void> _loadLocationHistory() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _locationHistory = prefs.getStringList('locations') ?? [];
+    });
+  }
+
+  Future<void> _saveLocationHistory() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+
+    await prefs.setStringList('locations', _locationHistory);
   }
 
   @override
@@ -79,11 +93,11 @@ class _LocationScreen extends State<LocationScreen> {
     return Scaffold(
       appBar: AppBar(title: Text("Location updates ")),
       body: ListView.builder(
-              itemCount: _locationHistory.length,
-              itemBuilder:(context,index){
-              return Text("${index+1}.${_locationHistory[index]}");
-            }
-            )
+        itemCount: _locationHistory.length,
+        itemBuilder: (context, index) {
+          return Text("${index + 1}.${_locationHistory[index]}");
+        },
+      ),
     );
   }
 }
